@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>智能巡检机器人二维仿真系统</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; }
+        #game-board { border: 2px solid #333; background-color: #eee; }
+        .controls button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; }
+        #status { margin-top: 15px; font-weight: bold; color: #333; }
+    </style>
+</head>
+<body>
+    <h2>智能巡检机器人控制台</h2>
+    <canvas id="game-board" width="300" height="300"></canvas>
+    
+    <div class="controls">
+        <button onclick="sendAction('up')">⬆️ 上</button><br>
+        <button onclick="sendAction('left')">⬅️ 左</button>
+        <button onclick="sendAction('right')">➡️ 右</button><br>
+        <button onclick="sendAction('down')">⬇️ 下</button>
+    </div>
+    
+    <div id="status">加载中...</div>
+
+    <script src="main.js"></script>
+</body>
+</html>
