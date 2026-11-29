@@ -10,12 +10,11 @@
 
 ## 技术选型
 
-- 前端使用 `XXX` 开发页面和操作界面。
-- 后端使用 `XXX` 提供 API。
-- 二维地图和机器人使用 `XXX` 绘制。
-- 仿真逻辑使用 `XXX` 实现。
-- CI 使用 `XXX` 运行自动检查。
-- Docker 部署使用 `XXX`。
+-前端使用 HTML5 + JavaScript 开发页面和操作界面。
+-后端使用 Python Flask 提供 API。
+-二维地图和机器人使用 HTML5 Canvas 绘制。
+-仿真逻辑使用 Python 实现。
+-Docker 部署使用 Docker 容器
 
 ## 项目文档
 
