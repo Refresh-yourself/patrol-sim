@@ -102,10 +102,6 @@ def add_patrol_point():
     if x < 0 or x >= len(MAP_DATA[0]) or y < 0 or y >= len(MAP_DATA):
         return jsonify({"success": False, "message": "巡检点超出了地图边界！"})
     
-    # 障碍物检查（不能把巡检点设在墙里）
-    if MAP_DATA[y][x] == 1:
-        return jsonify({"success": False, "message": "巡检点不能设置在障碍物上！"})
-
     # 查重（避免重复添加同一个点）
     for p in PATROL_POINTS:
         if p["x"] == x and p["y"] == y:
