@@ -62,6 +62,7 @@ async function sendAction(action) {
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // 画地图
     for (let y = 0; y < mapData.length; y++) {
         for (let x = 0; x < mapData[y].length; x++) {
             ctx.fillStyle = mapData[y][x] === 1 ? "#555" : "#fff";
@@ -71,15 +72,30 @@ function draw() {
         }
     }
 
+    // 画巡检点
     patrolPoints.forEach(p => {
-        ctx.fillStyle = "#00FF00";
+        const isFault = mapData[p.y][p.x] === 1;
+        ctx.fillStyle = isFault ? "#FF0000" : "#00FF00"; 
         ctx.beginPath();
         ctx.arc(p.x * cellSize + cellSize / 2, p.y * cellSize + cellSize / 2, 8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "#008000";
+        ctx.strokeStyle = isFault ? "#8B0000" : "#008000";
         ctx.stroke();
+
+        if (isFault) {
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(p.x * cellSize + cellSize / 2 - 4, p.y * cellSize + cellSize / 2 - 4);
+            ctx.lineTo(p.x * cellSize + cellSize / 2 + 4, p.y * cellSize + cellSize / 2 + 4);
+            ctx.moveTo(p.x * cellSize + cellSize / 2 + 4, p.y * cellSize + cellSize / 2 - 4);
+            ctx.lineTo(p.x * cellSize + cellSize / 2 - 4, p.y * cellSize + cellSize / 2 + 4);
+            ctx.stroke();
+            ctx.lineWidth = 1; 
+        }
     });
 
+    // 画机器人
     if (robot.x !== undefined) {
         ctx.fillStyle = robot.status === 'error' ? "red" : "blue";
         ctx.beginPath();
@@ -92,25 +108,39 @@ function draw() {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// 这是唯一的一个 startAutoPatrol 函数
 async function startAutoPatrol() {
     if (isAutoPatrolling) return;
+    
+    // 1. 先设置起点
+    await setStartPoint();
+    if (robot.status === 'error') return;
+
+    if (patrolPoints.length === 0) {
+        alert("请先添加巡检点！");
+        return;
+    }
+
     isAutoPatrolling = true;
     btnAuto.disabled = true;
     btnAuto.innerText = "巡检中...";
+    
+    let normalChecked = 0;
+    let faultCount = 0;
+
     statusDiv.innerText = "🤖 自动巡检开始，正在规划路线...";
     statusDiv.style.color = "blue";
 
+    // 2. 开始遍历所有巡检点
     for (let i = 0; i < patrolPoints.length; i++) {
         if (!isAutoPatrolling) break; 
         
         const target = patrolPoints[i];
         statusDiv.innerText = `🤖 正在前往巡检点 ${i + 1}/${patrolPoints.length}`;
         
-        // 使用 BFS 算法计算路线
         const path = findPath(robot.x, robot.y, target.x, target.y);
         
         if (path.length > 0) {
-            // 按路线移动
             for (let j = 1; j < path.length; j++) {
                 if (!isAutoPatrolling) break;
                 const nextStep = path[j];
@@ -122,73 +152,63 @@ async function startAutoPatrol() {
                 
                 if (action) {
                     const success = await sendAction(action);
-                    if (!success) break; // 如果撞墙了，中断当前路线
+                    if (!success) break; 
                     await sleep(300);
                 }
             }
-
-            // 如果顺利到达，打卡
+            // 如果顺利到达
             if (isAutoPatrolling && robot.x === target.x && robot.y === target.y) {
+                normalChecked++; 
                 statusDiv.innerText = `✅ 已到达巡检点 ${i + 1}，正在前往下一个...`;
                 await sleep(500);
             }
         } else {
-            // 如果 BFS 找不到路
-            statusDiv.innerText = `❌ 目标点 (${target.x}, ${target.y}) 不可达，已跳过该点`;
-            statusDiv.style.color = "orange";
+            // 不可达（故障点）
+            faultCount++; 
+            statusDiv.innerText = `⚠️ 目标点 (${target.x}, ${target.y}) 不可达，记录为故障点，跳过！`;
+            statusDiv.style.color = "red";
             await sleep(1500);
             statusDiv.style.color = "blue";
         }
     }
 
-    if (isAutoPatrolling) {
-        statusDiv.innerText = "🎉 自动巡检完成！所有可达巡检点均已打卡。";
-        statusDiv.style.color = "green";
-        stopAutoPatrol();
-    }
+    // 3. 打印最终报告
+    statusDiv.innerHTML = `🎉 巡检任务结束！<br>共规划 ${patrolPoints.length} 个点位：成功打卡 <span style="color:green; font-size: 20px;">${normalChecked}</span> 个，发现 <span style="color:red; font-size: 20px;">${faultCount}</span> 个故障点。`;
+    statusDiv.style.color = "#333";
+    
+    // 4. 恢复状态
+    isAutoPatrolling = false;
+    btnAuto.disabled = false;
+    btnAuto.innerText = "🤖 开始自动巡检";
 }
 
-// ============= BFS 寻路算法 =============
-// 在网格中找到一条避开障碍物的最短路径
+// BFS 寻路算法
 function findPath(startX, startY, targetX, targetY) {
-    // 节点队列：[{x, y, path: [{x,y}, ...]}]
     const queue = [{ x: startX, y: startY, path: [{ x: startX, y: startY }] }];
     const visited = new Set();
     visited.add(`${startX},${startY}`);
 
-    // 上下左右四个方向
     const directions = [
-        { dx: 0, dy: -1 }, // 上
-        { dx: 0, dy: 1 },  // 下
-        { dx: -1, dy: 0 }, // 左
-        { dx: 1, dy: 0 }   // 右
+        { dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }
     ];
 
     while (queue.length > 0) {
         const current = queue.shift();
+        if (current.x === targetX && current.y === targetY) return current.path;
 
-        // 到达目标点
-        if (current.x === targetX && current.y === targetY) {
-            return current.path;
-        }
-
-        // 尝试四个方向
         for (let dir of directions) {
             const nx = current.x + dir.dx;
             const ny = current.y + dir.dy;
 
-            // 检查边界
             if (nx < 0 || nx >= mapData[0].length || ny < 0 || ny >= mapData.length) continue;
-            // 检查障碍物
             if (mapData[ny][nx] === 1) continue;
-            // 检查是否走过
             if (visited.has(`${nx},${ny}`)) continue;
 
             visited.add(`${nx},${ny}`);
             queue.push({ x: nx, y: ny, path: [...current.path, { x: nx, y: ny }] });
         }
     }
-    return []; // 找不到路径
+    return []; 
 }
 
 function stopAutoPatrol() {
@@ -197,7 +217,7 @@ function stopAutoPatrol() {
     btnAuto.innerText = "🤖 开始自动巡检";
 }
 
-// 设置自定义起点
+// 设置起点
 async function setStartPoint() {
     const x = parseInt(document.getElementById('start-x').value);
     const y = parseInt(document.getElementById('start-y').value);
@@ -219,77 +239,14 @@ async function setStartPoint() {
     }
 }
 
-// 修改原来的 startAutoPatrol，让它在开始前先获取输入框的值
-async function startAutoPatrol() {
+// 鼠标点击添加巡检点
+canvas.addEventListener('click', async (e) => {
     if (isAutoPatrolling) return;
     
-    // 启动前，自动把机器人拉到用户填写的起点
-    await setStartPoint();
-    
-    // 如果设置起点失败（比如填在墙里了），就停止巡检
-    if (robot.status === 'error') return;
-
-    isAutoPatrolling = true;
-    btnAuto.disabled = true;
-    btnAuto.innerText = "巡检中...";
-    statusDiv.innerText = "🤖 自动巡检开始，正在规划路线...";
-    statusDiv.style.color = "blue";
-
-    for (let i = 0; i < patrolPoints.length; i++) {
-        if (!isAutoPatrolling) break; 
-        
-        const target = patrolPoints[i];
-        statusDiv.innerText = `🤖 正在前往巡检点 ${i + 1}/${patrolPoints.length}`;
-        
-        // ... 后面的代码保持原样不变 ...
-        const path = findPath(robot.x, robot.y, target.x, target.y);
-        if (path.length > 0) {
-            for (let j = 1; j < path.length; j++) {
-                if (!isAutoPatrolling) break;
-                const nextStep = path[j];
-                let action = "";
-                if (nextStep.x > robot.x) action = "right";
-                else if (nextStep.x < robot.x) action = "left";
-                else if (nextStep.y > robot.y) action = "down";
-                else if (nextStep.y < robot.y) action = "up";
-                
-                if (action) {
-                    const success = await sendAction(action);
-                    if (!success) break; 
-                    await sleep(300);
-                }
-            }
-            if (isAutoPatrolling && robot.x === target.x && robot.y === target.y) {
-                statusDiv.innerText = `✅ 已到达巡检点 ${i + 1}，正在前往下一个...`;
-                await sleep(500);
-            }
-        } else {
-            statusDiv.innerText = `❌ 目标点 (${target.x}, ${target.y}) 不可达，已跳过该点`;
-            statusDiv.style.color = "orange";
-            await sleep(1500);
-            statusDiv.style.color = "blue";
-        }
-    }
-
-    if (isAutoPatrolling) {
-        statusDiv.innerText = "🎉 自动巡检完成！所有可达巡检点均已打卡。";
-        statusDiv.style.color = "green";
-        stopAutoPatrol();
-    }
-}
-// 监听 Canvas 的点击事件（鼠标直接点地图加巡检点）
-canvas.addEventListener('click', async (e) => {
-    if (isAutoPatrolling) return; // 巡检中不能加
-    
-    // 获取鼠标点击位置，并换算成网格坐标
     const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    
-    const gridX = Math.floor(clickX / cellSize);
-    const gridY = Math.floor(clickY / cellSize);
+    const gridX = Math.floor((e.clientX - rect.left) / cellSize);
+    const gridY = Math.floor((e.clientY - rect.top) / cellSize);
 
-    // 把坐标填入输入框，然后调用添加函数
     document.getElementById('patrol-x').value = gridX;
     document.getElementById('patrol-y').value = gridY;
     await addPatrolPointFromInput();
@@ -309,7 +266,7 @@ async function addPatrolPointFromInput() {
 
     if (data.success) {
         patrolPoints = data.points;
-        draw(); // 重新绘制画布，显示新的绿点
+        draw(); 
         statusDiv.innerText = `🎯 成功添加巡检点 (${x}, ${y})`;
         statusDiv.style.color = "green";
     } else {
@@ -320,15 +277,14 @@ async function addPatrolPointFromInput() {
 // 清空所有巡检点
 async function clearPatrolPoints() {
     if (!confirm("确定要清空所有巡检点吗？")) return;
-
     const res = await fetch('/api/clear_patrol_points', { method: 'POST' });
     const data = await res.json();
-
     if (data.success) {
         patrolPoints = [];
-        draw(); // 重新绘制画布，绿点全消失
+        draw();
         statusDiv.innerText = "🗑️ 巡检点已清空";
         statusDiv.style.color = "gray";
     }
 }
+
 init();
