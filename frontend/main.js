@@ -121,6 +121,10 @@ async function startAutoPatrol() {
         return;
     }
 
+    // 【新增】记录下当前出发的起点坐标
+    const startX = robot.x;
+    const startY = robot.y;
+
     isAutoPatrolling = true;
     btnAuto.disabled = true;
     btnAuto.innerText = "巡检中...";
@@ -172,16 +176,41 @@ async function startAutoPatrol() {
         }
     }
 
-    // 3. 打印最终报告
-    statusDiv.innerHTML = `🎉 巡检任务结束！<br>共规划 ${patrolPoints.length} 个点位：成功打卡 <span style="color:green; font-size: 20px;">${normalChecked}</span> 个，发现 <span style="color:red; font-size: 20px;">${faultCount}</span> 个故障点。`;
+    // 【新增】3. 巡检完毕后，自动返回起点
+    if (isAutoPatrolling && (robot.x !== startX || robot.y !== startY)) {
+        statusDiv.innerText = "🏠 巡检完毕，正在自动返回起点...";
+        statusDiv.style.color = "orange";
+        
+        const returnPath = findPath(robot.x, robot.y, startX, startY);
+        if (returnPath.length > 0) {
+            for (let j = 1; j < returnPath.length; j++) {
+                if (!isAutoPatrolling) break;
+                const nextStep = returnPath[j];
+                let action = "";
+                if (nextStep.x > robot.x) action = "right";
+                else if (nextStep.x < robot.x) action = "left";
+                else if (nextStep.y > robot.y) action = "down";
+                else if (nextStep.y < robot.y) action = "up";
+                
+                if (action) {
+                    const success = await sendAction(action);
+                    if (!success) break; 
+                    await sleep(300);
+                }
+            }
+        }
+        await sleep(500); // 到达后停顿一下
+    }
+
+    // 4. 打印最终报告
+    statusDiv.innerHTML = `🎉 巡检任务结束！<br>共规划 ${patrolPoints.length} 个点位：成功打卡 <span style="color:green; font-size: 20px;">${normalChecked}</span> 个，发现 <span style="color:red; font-size: 20px;">${faultCount}</span> 个故障点。<br><span style="color:blue;">🏠 机器人已自动返航回到起点 (${startX}, ${startY})。</span>`;
     statusDiv.style.color = "#333";
     
-    // 4. 恢复状态
+    // 5. 恢复状态
     isAutoPatrolling = false;
     btnAuto.disabled = false;
     btnAuto.innerText = "🤖 开始自动巡检";
 }
-
 // BFS 寻路算法
 function findPath(startX, startY, targetX, targetY) {
     const queue = [{ x: startX, y: startY, path: [{ x: startX, y: startY }] }];
