@@ -23,7 +23,14 @@
         <button onclick="sendAction('right')">➡️ 右</button><br>
         <button onclick="sendAction('down')">⬇️ 下</button>
     </div>
+    <!-- 新增：自定义起点输入框 -->
+    <div style="margin-top: 15px;">
+        <label>起点 X: <input id="start-x" type="number" value="0" min="0" style="width: 50px;"></label>
+        <label>起点 Y: <input id="start-y" type="number" value="0" min="0" style="width: 50px;"></label>
+        <button onclick="setStartPoint()" style="padding: 5px 10px;">📍 设置起点</button>
+    </div>
 
+ 
     <!-- 新增自动巡检按钮 -->
     <button id="btn-auto" onclick="startAutoPatrol()">🤖 开始自动巡检</button>
     
