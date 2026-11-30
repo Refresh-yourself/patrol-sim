@@ -19,9 +19,7 @@ robot_state = {
 
 # 【新增】预设的自动巡检点 (x, y)，避开障碍物
 PATROL_POINTS = [
-    {"x": 2, "y": 0},
-    {"x": 1, "y": 1},
-    {"x": 1, "y": 4}
+    
 ]
 
 @app.route('/')
@@ -89,6 +87,39 @@ def set_start():
     robot_state["y"] = y
     robot_state["status"] = "idle"
     return jsonify({"success": True, "message": "起始点设置成功", "robot": robot_state})
+
+# 【新增】添加巡检点接口
+@app.route('/api/add_patrol_point', methods=['POST'])
+def add_patrol_point():
+    data = request.json
+    try:
+        x = int(data.get("x"))
+        y = int(data.get("y"))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "message": "请输入有效的数字！"})
+
+    # 边界检查
+    if x < 0 or x >= len(MAP_DATA[0]) or y < 0 or y >= len(MAP_DATA):
+        return jsonify({"success": False, "message": "巡检点超出了地图边界！"})
+    
+    # 障碍物检查（不能把巡检点设在墙里）
+    if MAP_DATA[y][x] == 1:
+        return jsonify({"success": False, "message": "巡检点不能设置在障碍物上！"})
+
+    # 查重（避免重复添加同一个点）
+    for p in PATROL_POINTS:
+        if p["x"] == x and p["y"] == y:
+            return jsonify({"success": False, "message": "该位置已经是巡检点了！"})
+
+    PATROL_POINTS.append({"x": x, "y": y})
+    return jsonify({"success": True, "message": "添加成功", "points": PATROL_POINTS})
+
+# 【新增】清空巡检点接口
+@app.route('/api/clear_patrol_points', methods=['POST'])
+def clear_patrol_points():
+    global PATROL_POINTS
+    PATROL_POINTS = []
+    return jsonify({"success": True, "points": PATROL_POINTS})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=3000)
