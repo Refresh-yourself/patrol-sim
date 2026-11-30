@@ -15,7 +15,8 @@
 </head>
 <body>
     <h2>智能巡检机器人控制台</h2>
-    <canvas id="game-board" width="300" height="300"></canvas>
+        <canvas id="game-board" width="300" height="300" style="cursor: crosshair;"></canvas>
+    <div style="font-size: 12px; color: #666; margin-top: 5px;">💡 提示：直接点击地图上的空地也可以添加巡检点</div>
     
     <div class="controls">
         <button onclick="sendAction('up')">⬆️ 上</button><br>
@@ -30,12 +31,19 @@
         <button onclick="setStartPoint()" style="padding: 5px 10px;">📍 设置起点</button>
     </div>
 
- 
     <!-- 新增自动巡检按钮 -->
     <button id="btn-auto" onclick="startAutoPatrol()">🤖 开始自动巡检</button>
     
     <div id="status">加载中...</div>
+  <!-- 新增：自定义巡检点输入框 -->
+    <div style="margin-top: 10px;">
+        <label>巡检 X: <input id="patrol-x" type="number" value="0" min="0" style="width: 50px;"></label>
+        <label>巡检 Y: <input id="patrol-y" type="number" value="0" min="0" style="width: 50px;"></label>
+        <button onclick="addPatrolPointFromInput()" style="padding: 5px 10px;">🎯 添加点</button>
+        <button onclick="clearPatrolPoints()" style="padding: 5px 10px; background-color: #ffcccc;">🗑️ 清空点</button>
+    </div>
 
     <script src="main.js"></script>
+  
 </body>
 </html>
