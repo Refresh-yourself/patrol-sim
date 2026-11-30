@@ -277,4 +277,58 @@ async function startAutoPatrol() {
         stopAutoPatrol();
     }
 }
+// 监听 Canvas 的点击事件（鼠标直接点地图加巡检点）
+canvas.addEventListener('click', async (e) => {
+    if (isAutoPatrolling) return; // 巡检中不能加
+    
+    // 获取鼠标点击位置，并换算成网格坐标
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    
+    const gridX = Math.floor(clickX / cellSize);
+    const gridY = Math.floor(clickY / cellSize);
+
+    // 把坐标填入输入框，然后调用添加函数
+    document.getElementById('patrol-x').value = gridX;
+    document.getElementById('patrol-y').value = gridY;
+    await addPatrolPointFromInput();
+});
+
+// 从输入框添加巡检点
+async function addPatrolPointFromInput() {
+    const x = parseInt(document.getElementById('patrol-x').value);
+    const y = parseInt(document.getElementById('patrol-y').value);
+
+    const res = await fetch('/api/add_patrol_point', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: x, y: y })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+        patrolPoints = data.points;
+        draw(); // 重新绘制画布，显示新的绿点
+        statusDiv.innerText = `🎯 成功添加巡检点 (${x}, ${y})`;
+        statusDiv.style.color = "green";
+    } else {
+        alert(data.message);
+    }
+}
+
+// 清空所有巡检点
+async function clearPatrolPoints() {
+    if (!confirm("确定要清空所有巡检点吗？")) return;
+
+    const res = await fetch('/api/clear_patrol_points', { method: 'POST' });
+    const data = await res.json();
+
+    if (data.success) {
+        patrolPoints = [];
+        draw(); // 重新绘制画布，绿点全消失
+        statusDiv.innerText = "🗑️ 巡检点已清空";
+        statusDiv.style.color = "gray";
+    }
+}
 init();
