@@ -66,6 +66,29 @@ def control_robot():
     robot_state["x"] = new_x
     robot_state["y"] = new_y
     return jsonify({"success": True, "robot": robot_state})
+# 【新增】设置机器人起始点接口
+@app.route('/api/set_start', methods=['POST'])
+def set_start():
+    data = request.json
+    try:
+        x = int(data.get("x"))
+        y = int(data.get("y"))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "message": "请输入有效的数字！"})
+
+    # 检查是否越界
+    if x < 0 or x >= len(MAP_DATA[0]) or y < 0 or y >= len(MAP_DATA):
+        return jsonify({"success": False, "message": "起点超出了地图边界！"})
+    
+    # 检查是否是障碍物
+    if MAP_DATA[y][x] == 1:
+        return jsonify({"success": False, "message": "起点不能设置在障碍物上！"})
+
+    # 更新状态
+    robot_state["x"] = x
+    robot_state["y"] = y
+    robot_state["status"] = "idle"
+    return jsonify({"success": True, "message": "起始点设置成功", "robot": robot_state})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=3000)
