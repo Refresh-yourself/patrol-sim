@@ -4,10 +4,13 @@
     <meta charset="UTF-8">
     <title>智能巡检机器人二维仿真系统</title>
     <style>
-        body { font-family: sans-serif; text-align: center; }
-        #game-board { border: 2px solid #333; background-color: #eee; }
-        .controls button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; }
-        #status { margin-top: 15px; font-weight: bold; color: #333; }
+        body { font-family: sans-serif; text-align: center; background-color: #f4f4f9; }
+        #game-board { border: 2px solid #333; background-color: #fff; margin-top: 10px; }
+        .controls button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; border-radius: 5px; border: 1px solid #ccc; }
+        .controls button:hover { background-color: #ddd; }
+        #btn-auto { background-color: #4CAF50; color: white; border: none; padding: 12px 24px; margin: 15px; font-size: 18px; border-radius: 8px; cursor: pointer; }
+        #btn-auto:disabled { background-color: #999; cursor: not-allowed; }
+        #status { margin-top: 15px; font-weight: bold; color: #333; font-size: 18px; }
     </style>
 </head>
 <body>
@@ -20,6 +23,9 @@
         <button onclick="sendAction('right')">➡️ 右</button><br>
         <button onclick="sendAction('down')">⬇️ 下</button>
     </div>
+
+    <!-- 新增自动巡检按钮 -->
+    <button id="btn-auto" onclick="startAutoPatrol()">🤖 开始自动巡检</button>
     
     <div id="status">加载中...</div>
 
