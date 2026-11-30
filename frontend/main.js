@@ -197,4 +197,84 @@ function stopAutoPatrol() {
     btnAuto.innerText = "🤖 开始自动巡检";
 }
 
+// 设置自定义起点
+async function setStartPoint() {
+    const x = parseInt(document.getElementById('start-x').value);
+    const y = parseInt(document.getElementById('start-y').value);
+
+    const res = await fetch('/api/set_start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x: x, y: y })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+        robot = data.robot;
+        statusDiv.innerText = `📍 起点已设置到 (${x}, ${y})`;
+        statusDiv.style.color = "green";
+        draw();
+    } else {
+        alert(data.message);
+    }
+}
+
+// 修改原来的 startAutoPatrol，让它在开始前先获取输入框的值
+async function startAutoPatrol() {
+    if (isAutoPatrolling) return;
+    
+    // 启动前，自动把机器人拉到用户填写的起点
+    await setStartPoint();
+    
+    // 如果设置起点失败（比如填在墙里了），就停止巡检
+    if (robot.status === 'error') return;
+
+    isAutoPatrolling = true;
+    btnAuto.disabled = true;
+    btnAuto.innerText = "巡检中...";
+    statusDiv.innerText = "🤖 自动巡检开始，正在规划路线...";
+    statusDiv.style.color = "blue";
+
+    for (let i = 0; i < patrolPoints.length; i++) {
+        if (!isAutoPatrolling) break; 
+        
+        const target = patrolPoints[i];
+        statusDiv.innerText = `🤖 正在前往巡检点 ${i + 1}/${patrolPoints.length}`;
+        
+        // ... 后面的代码保持原样不变 ...
+        const path = findPath(robot.x, robot.y, target.x, target.y);
+        if (path.length > 0) {
+            for (let j = 1; j < path.length; j++) {
+                if (!isAutoPatrolling) break;
+                const nextStep = path[j];
+                let action = "";
+                if (nextStep.x > robot.x) action = "right";
+                else if (nextStep.x < robot.x) action = "left";
+                else if (nextStep.y > robot.y) action = "down";
+                else if (nextStep.y < robot.y) action = "up";
+                
+                if (action) {
+                    const success = await sendAction(action);
+                    if (!success) break; 
+                    await sleep(300);
+                }
+            }
+            if (isAutoPatrolling && robot.x === target.x && robot.y === target.y) {
+                statusDiv.innerText = `✅ 已到达巡检点 ${i + 1}，正在前往下一个...`;
+                await sleep(500);
+            }
+        } else {
+            statusDiv.innerText = `❌ 目标点 (${target.x}, ${target.y}) 不可达，已跳过该点`;
+            statusDiv.style.color = "orange";
+            await sleep(1500);
+            statusDiv.style.color = "blue";
+        }
+    }
+
+    if (isAutoPatrolling) {
+        statusDiv.innerText = "🎉 自动巡检完成！所有可达巡检点均已打卡。";
+        statusDiv.style.color = "green";
+        stopAutoPatrol();
+    }
+}
 init();
